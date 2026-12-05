@@ -1,3 +1,4 @@
+const { execFileSync } = require('child_process');
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
@@ -6,6 +7,7 @@ const Handlebars = require('handlebars');
 
 const ROOT = path.join(__dirname, '..');
 const DIST = path.join(ROOT, 'dist');
+const PUBLISHED_SOURCE_PATHS = ['content', 'templates', 'assets'];
 
 function buildLdJson(business) {
   const baseUrl = business.url;
@@ -62,6 +64,20 @@ function hashedStylesheet() {
   return `styles.${hash}.css`;
 }
 
+function lastPublishedChangeDate() {
+  const date = execFileSync(
+    'git',
+    ['log', '-1', '--date=format-local:%Y-%m-%d', '--format=%cd', '--', ...PUBLISHED_SOURCE_PATHS],
+    { cwd: ROOT, encoding: 'utf8', env: { ...process.env, TZ: 'UTC' } }
+  ).trim();
+  return date || new Date().toISOString().slice(0, 10);
+}
+
+function buildSitemap(canonical) {
+  const template = Handlebars.compile(fs.readFileSync(path.join(ROOT, 'templates', 'sitemap.xml.hbs'), 'utf8'));
+  return template({ canonical, lastmod: lastPublishedChangeDate() });
+}
+
 function registerPartials() {
   const partialsDir = path.join(ROOT, 'templates', 'partials');
   for (const file of fs.readdirSync(partialsDir)) {
@@ -90,7 +106,7 @@ function build() {
 
   fs.writeFileSync(path.join(DIST, 'index.html'), html);
   fs.copyFileSync(path.join(ROOT, 'robots.txt'), path.join(DIST, 'robots.txt'));
-  fs.copyFileSync(path.join(ROOT, 'sitemap.xml'), path.join(DIST, 'sitemap.xml'));
+  fs.writeFileSync(path.join(DIST, 'sitemap.xml'), buildSitemap(data.seo.canonical));
   fs.cpSync(path.join(ROOT, 'assets'), path.join(DIST, 'assets'), { recursive: true });
   fs.renameSync(path.join(DIST, 'assets', 'styles.css'), path.join(DIST, 'assets', stylesheet));
   fs.writeFileSync(path.join(DIST, 'CNAME'), `${new URL(data.business.url).hostname}\n`);

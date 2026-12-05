@@ -100,6 +100,12 @@ The `gh-pages` branch holds built output only. Each deploy overwrites that branc
 
 The build writes the `CNAME` file into `dist/`. The domain comes from `business.url` in `content/site.yaml`.
 
+## The sitemap date
+
+The build writes `sitemap.xml` from `templates/sitemap.xml.hbs`. The `<lastmod>` date is the date of the last git commit that changed `content/`, `templates/` or `assets/`. The date is in UTC.
+
+The deploy workflow fetches the full git history so that the build can find that commit.
+
 ## Rolling back
 
 ### Undo a bad change
